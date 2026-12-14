@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> Hunt</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #173326;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 { margin: 15px 0 8px; }
+
+#info {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 25px;
+  flex-wrap: wrap;
+  padding: 10px;
+}
+
+.bar {
+  width: min(42vw, 280px);
+  height: 20px;
+  background: #444;
+  border: 2px solid white;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+#progress {
+  height: 100%;
+  width: 0%;
+  background: #ffd166;
+  transition: width .3s, background .3s;
+}
+
+#barName {
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+#collectMessage {
+  margin-top: 8px;
+  max-width: 230px;
+  min-height: 35px;
+  color: #ffe6a8;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+canvas {
+  display: block;
+  width: min(96vw, 900px);
+  height: auto;
+  margin: 8px auto;
+  border: 4px solid #e7d19b;
+  border-radius: 12px;
+  touch-action: none;
+}
+
+#controls {
+  display: grid;
+  grid-template-columns: 65px 65px 65px;
+  grid-template-rows: 55px 55px;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px auto;
+}
+
+#controls button {
+  border: none;
+  border-radius: 12px;
+  background: #f5d78e;
+  font-size: 25px;
+  touch-action: none;
+}
+
+#controls button:active {
+  background: #ffb52e;
+}
+
+#hint {
+  font-size: 13px;
+  color: #ddd;
+  padding-bottom: 15px;
+}
+
+#screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(9, 24, 17, .94);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px;
+}
+
+.panel {
+  width: min(92vw, 470px);
+  padding: 28px 22px;
+  border-radius: 22px;
+  background: #fff2d5;
+  color: #30291d;
+}
+
+.panel h2 { font-size: 27px; }
+
+.panel p {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+
+.panel button {
+  border: none;
+  border-radius: 12px;
+  padding: 14px 26px;
+  margin-top: 12px;
+  background: #d94d45;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<h1>  HUNT </h1>
+
+<div id="info">
+  <div>
+    <div id="barName">Armaan's News Bar 📰</div>
+    <div class="bar">
+      <div id="progress"></div>
+    </div>
+  </div>
+
+  <div>
+    <b id="count">0 / 12</b>
+    <div id="mood">Let's go!</div>
+    <div id="collectMessage">collect tht news</div>
+  </div>
+</div>
+
+<canvas id="game" width="900" height="560"></canvas>
+
+<div id="controls">
+  <span></span>
+  <button data-dir="up">⬆️</button>
+  <span></span>
+  <button data-dir="left">⬅️</button>
+  <button data-dir="down">⬇️</button>
+  <button data-dir="right">➡️</button>
+</div>
+
+<p id="hint">Use arrow keys or the buttons to move.</p>
+
+<div id="screen">
+  <div class="panel">
+    <h2 id="screenTitle"> HUNT </h2>
+    <p id="screenText">best game itw lockin shawty</p>
+    <button id="mainButton">Start Game</button>
+  </div>
+</div>
+
+<audio id="level1Music" src="level1.mp3" loop></audio>
+<audio id="rageMusic" src="level2-angry.mp3" loop></audio>
+<audio id="calmMusic" src="level2-calm.mp3" loop></audio>
+<audio id="armaanSong" src="armaan-song.mp3"></audio>
+<audio id="krithikaSong" src="krithika-song.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const screen = document.getElementById("screen");
+const screenTitle = document.getElementById("screenTitle");
+const screenText = document.getElementById("screenText");
+const mainButton = document.getElementById("mainButton");
+
+const barName = document.getElementById("barName");
+const progress = document.getElementById("progress");
+const countText = document.getElementById("count");
+const moodText = document.getElementById("mood");
+const collectMessage = document.getElementById("collectMessage");
+
+const level1Music = document.getElementById("level1Music");
+const rageMusic = document.getElementById("rageMusic");
+const calmMusic = document.getElementById("calmMusic");
+const armaanSong = document.getElementById("armaanSong");
+const krithikaSong = document.getElementById("krithikaSong");
+
+const TOTAL = 12;
+
+// EDIT YOUR ENDING MESSAGES HERE.
+const armaanMessage =
+`we staying updated from now on😍😝.
+
+You completed the News Hunt! 📰`;
+
+const krithikaMessage =
+`fs u not mad anymore atleast the game says so✌🏻✌🏻.
+
+You completed the Heart Hunt! `;
+
+// Messages shown after each collectible.
+const level1Messages = [
+  "some retard✌🏻",
+  "ignorant",
+  "still ignorant",
+  "dayummm",
+  "tryna gaf aah",
+  "changed man fs 😝",
+  "lessgooo",
+  "news news news news",
+  "call me newsnextdoor atp😝",
+  "ouuu shiii😝",
+  "im updated like thatnow😝😝 ",
+  "can open a newschannel now✌🏻✌🏻",
+];
+
+const level2Messages = [
+  "anger final boss",
+  "run for ur life✌🏻",
+  "shituuuu",
+  "mumma save ur boy",
+  "making progress",
+  "wowwwwww",
+  "ouuu shiiiii",
+  "lessgooooo",
+  "def a lot cooler now",
+  "aah almost almost",
+  "mumma ur boy can be a fridge atp",
+  "chill like tht😍😍",
+];
+
+let level = 1;
+let collected = 0;
+let player = { x: 450, y: 280, speed: 3.5 };
+let items = [];
+let hazards = [];
+let flowers = [];
+let keys = {};
+let gameRunning = false;
+let animationId = null;
+let hazardCooldown = 0;
+
+function stopMusic() {
+  [
+    level1Music,
+    rageMusic,
+    calmMusic,
+    armaanSong,
+    krithikaSong
+  ].forEach(audio => {
+    audio.pause();
+    audio.currentTime = 0;
+  });
+}
+
+function showScreen(title, message, buttonText, action) {
+  gameRunning = false;
+  screenTitle.innerText = title;
+  screenText.innerText = message;
+  mainButton.innerText = buttonText;
+  mainButton.onclick = action;
+  screen.classList.remove("hidden");
+}
+
+function hideScreen() {
+  screen.classList.add("hidden");
+}
+
+function randomPosition() {
+  return {
+    x: 45 + Math.random() * 810,
+    y: 55 + Math.random() * 450
+  };
+}
+
+function createLevel() {
+  player = { x: 450, y: 280, speed: 3.5 };
+  collected = 0;
+  hazardCooldown = 0;
+
+  items = [];
+  hazards = [];
+  flowers = [];
+
+  for (let i = 0; i < TOTAL; i++) {
+    items.push({
+      ...randomPosition(),
+      collected: false
+    });
+  }
+
+  for (let i = 0; i < 8; i++) {
+    hazards.push({
+      ...randomPosition(),
+      type: i % 2 === 0 ? "💔" : "🤬"
+    });
+  }
+
+  for (let i = 0; i < 35; i++) {
+    flowers.push({
+      ...randomPosition(),
+      type: ["🌼", "🌸", "🌻"][i % 3]
+    });
+  }
+
+  collectMessage.innerText = "Your adventure begins ✨";
+  updateHUD();
+}
+
+function updateHUD() {
+  countText.innerText = collected + " / " + TOTAL;
+
+  if (level === 1) {
+    barName.innerText = "Armaan's News Bar 📰";
+    progress.style.width = (collected / TOTAL * 100) + "%";
+    progress.style.background = "#ffd166";
+    moodText.innerText = "Collect the newspapers!";
+  } else {
+    barName.innerText = "Krithika's Anger Bar 😡";
+
+    const anger = 100 - (collected / TOTAL * 100);
+    progress.style.width = anger + "%";
+
+    progress.style.background =
+      collected >= 9 ? "#4caf50" :
+      collected >= 5 ? "#f5b942" :
+      "#ef4444";
+
+    moodText.innerText =
+      collected < 4 ? "😡 Very angry!" :
+      collected < 8 ? "😤 Calming down..." :
+      collected < 12 ? "😌 Almost peaceful..." :
+      "🥰 Completely calm!";
+  }
+}
+
+function drawMap() {
+  ctx.fillStyle = "#75bd68";
+  ctx.fillRect(0, 0, 900, 560);
+
+  ctx.fillStyle = "rgba(255,255,255,0.13)";
+
+  for (let i = 0; i < 100; i++) {
+    const x = (i * 97) % 900;
+    const y = (i * 53) % 560;
+    ctx.fillRect(x, y, 3, 3);
+  }
+
+  ctx.strokeStyle = "#cbb77d";
+  ctx.lineWidth = 65;
+  ctx.beginPath();
+  ctx.moveTo(0, 500);
+  ctx.quadraticCurveTo(350, 400, 500, 500);
+  ctx.quadraticCurveTo(700, 570, 900, 420);
+  ctx.stroke();
+
+  flowers.forEach(flower => {
+    ctx.font = "21px Arial";
+    ctx.fillText(flower.type, flower.x, flower.y);
+  });
+}
+
+function drawBoy() {
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 22, 20, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#263b69";
+  ctx.fillRect(player.x - 12, player.y + 7, 9, 17);
+  ctx.fillRect(player.x + 3, player.y + 7, 9, 17);
+
+  ctx.fillStyle = "#d71920";
+  ctx.fillRect(player.x - 17, player.y - 13, 34, 26);
+
+  ctx.fillStyle = "white";
+  ctx.font = "bold 13px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("4", player.x, player.y + 5);
+
+  ctx.fillStyle = "#f2c6a5";
+  ctx.beginPath();
+  ctx.arc(player.x, player.y - 24, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#59351f";
+  ctx.beginPath();
+  ctx.arc(player.x, player.y - 29, 13, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(player.x - 12, player.y - 30, 25, 6);
+
+  ctx.textAlign = "left";
+}
+
+function drawDog() {
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 18, 24, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = "48px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("🐕", player.x, player.y + 15);
+  ctx.textAlign = "left";
+}
+
+function drawItems() {
+  items.forEach(item => {
+    if (item.collected) return;
+
+    ctx.font = "32px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      level === 1 ? "📰" : "❤️",
+      item.x,
+      item.y
+    );
+  });
+
+  hazards.forEach(hazard => {
+    ctx.font = "34px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(hazard.type, hazard.x, hazard.y);
+  });
+
+  ctx.textAlign = "left";
+}
+
+function draw() {
+  drawMap();
+  drawItems();
+
+  if (level === 1) {
+    drawBoy();
+  } else {
+    drawDog();
+  }
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function updateLevel2Music() {
+  const amount = collected / TOTAL;
+
+  rageMusic.volume = 1 - amount;
+  calmMusic.volume = amount;
+
+  if (calmMusic.paused) {
+    calmMusic.play().catch(() => {});
+  }
+}
+
+function update() {
+  if (keys.ArrowUp || keys.w) player.y -= player.speed;
+  if (keys.ArrowDown || keys.s) player.y += player.speed;
+  if (keys.ArrowLeft || keys.a) player.x -= player.speed;
+  if (keys.ArrowRight || keys.d) player.x += player.speed;
+
+  player.x = Math.max(25, Math.min(875, player.x));
+  player.y = Math.max(35, Math.min(530, player.y));
+
+  for (const item of items) {
+    if (!item.collected && distance(player, item) < 34) {
+      item.collected = true;
+      collected++;
+
+      collectMessage.innerText =
+        level === 1
+          ? level1Messages[collected - 1]
+          : level2Messages[collected - 1];
+
+      updateHUD();
+
+      if (level === 2) {
+        updateLevel2Music();
+      }
+
+      if (collected === TOTAL) {
+        finishLevel();
+        return;
+      }
+    }
+  }
+
+  if (hazardCooldown > 0) {
+    hazardCooldown--;
+  } else {
+    for (const hazard of hazards) {
+      if (distance(player, hazard) < 32) {
+        player.x = 450;
+        player.y = 280;
+        hazardCooldown = 45;
+        moodText.innerText = "Watch out! Keep going!";
+        break;
+      }
+    }
+  }
+}
+
+function gameLoop() {
+  if (!gameRunning) return;
+
+  update();
+  draw();
+
+  if (gameRunning) {
+    animationId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function startLevel1() {
+  stopMusic();
+  level = 1;
+  createLevel();
+  hideScreen();
+
+  gameRunning = true;
+
+  level1Music.volume = 0.65;
+  level1Music.play().catch(() => {});
+
+  cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function startLevel2() {
+  stopMusic();
+  level = 2;
+  createLevel();
+  hideScreen();
+
+  gameRunning = true;
+
+  rageMusic.volume = 1;
+  calmMusic.volume = 0;
+
+  rageMusic.play().catch(() => {});
+
+  cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function finishLevel() {
+  gameRunning = false;
+  cancelAnimationFrame(animationId);
+
+  if (level === 1) {
+    stopMusic();
+
+    armaanSong.volume = 1;
+    armaanSong.play().catch(() => {});
+
+    showScreen(
+      "📰 NEWS HUNT COMPLETE!",
+      armaanMessage,
+      "Continue",
+      () => {
+        stopMusic();
+
+        showScreen(
+          "🔓 LEVEL 2 UNLOCKED!",
+          "The next adventure awaits...\n\nKrithika's Heart Hunt ❤️🐕",
+          "Play Level 2",
+          startLevel2
+        );
+      }
+    );
+  } else {
+    stopMusic();
+
+    krithikaSong.volume = 1;
+    krithikaSong.play().catch(() => {});
+
+    showScreen(
+      "❤️ HEART HUNT COMPLETE!",
+      krithikaMessage,
+      "Play Again",
+      () => {
+        stopMusic();
+
+        showScreen(
+          "🌸 HEART HUNT 🌸",
+          "Ready for another adventure?",
+          "Start Game",
+          startLevel1
+        );
+      }
+    );
+  }
+}
+
+// Keyboard movement.
+document.addEventListener("keydown", event => {
+  keys[event.key] = true;
+
+  if (event.key.startsWith("Arrow")) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("keyup", event => {
+  keys[event.key] = false;
+});
+
+// Mobile movement.
+document.querySelectorAll("#controls button").forEach(button => {
+  const direction = button.dataset.dir;
+
+  const key = {
+    up: "ArrowUp",
+    down: "ArrowDown",
+    left: "ArrowLeft",
+    right: "ArrowRight"
+  }[direction];
+
+  button.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    keys[key] = true;
+  });
+
+  ["pointerup", "pointerleave", "pointercancel"].forEach(type => {
+    button.addEventListener(type, () => {
+      keys[key] = false;
+    });
+  });
+});
+
+// Opening screen.
+draw();
+
+showScreen(
+  "🌸 HEART HUNT 🌸",
+  "Two levels. Two adventures. Two surprises.\n\nAre you ready?",
+  "Start Game",
+  startLevel1
+);
+</script>
+
+</body>
+</html>
